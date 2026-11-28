@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>影劇劇照 & 遊戲封面網址擷取器 (TMDB + IGDB)</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts (Inter 與 Noto Sans TC) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 設定 Tailwind 主題與字體 -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        tmdb: {
+                            dark: '#032541',
+                            light: '#01b4e4',
+                            green: '#90cea1'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-500 selection:text-white">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-slate-900/80 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-emerald-400 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                    <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold bg-gradient-to-r from-cyan-400 to-emerald-300 bg-clip-text text-transparent">
+                        影劇劇照 & 遊戲截圖擷取器
+                    </h1>
+                </div>
+            </div>
+            
+            <!-- API 設定按鈕 -->
+            <button id="toggleSettingsBtn" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition flex items-center space-x-2 text-sm border border-slate-700 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
+                <span class="hidden sm:inline">API 憑證設定</span>
+            </button>
+        </div>
+
+        <!-- 可收合的 API 憑證設定面板 (包含 TMDB 與 IGDB/Twitch) -->
+        <div id="settingsPanel" class="hidden bg-slate-900 border-b border-slate-800 px-4 py-4">
+            <div class="max-w-5xl mx-auto space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-cyan-400">API 認證設定 (TMDB + IGDB/Twitch 已自動填入預設值)</span>
+                    <span class="text-xs text-emerald-400 flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> 已就緒
+                    </span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">TMDB Bearer Token</label>
+                        <input type="password" id="apiTokenInput" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-cyan-500" value="eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIzM2U0NzI1ZmNlN2ZiNjVkZTgyMDQxNGEyZmFkMzYyNSIsIm5iZiI6MTc5NTA4NjQzOS42NDYwMDAxLCJzdWIiOiI2YWZlZDg2N2U4N2M1YTFiNTA0YjEwZWEiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0.52qSkL-uJFMy9sCyxrjOm28JcMLWMV2QUdIa3zZZu6U">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">TMDB API Key (備用)</label>
+                        <input type="text" id="apiKeyInput" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-cyan-500" value="33e4725fce7fb65de820414a2fad3625">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-purple-400 mb-1">Twitch / IGDB Client ID</label>
+                        <input type="text" id="igdbClientIdInput" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-purple-500" value="3yt1yxyjt8g7acitx07jsm8nonor6u">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-purple-400 mb-1">Twitch / IGDB Client Secret</label>
+                        <input type="password" id="igdbClientSecretInput" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-purple-500" value="cvnuslom24dqfy5amnuy9t809uv65z">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        
+        <!-- 搜尋區塊 -->
+        <section class="max-w-3xl mx-auto text-center space-y-4">
+            <h2 class="text-2xl sm:text-3xl font-bold text-white">搜尋影集、電影或電子遊戲，獲取高清圖片網址</h2>
+            <p class="text-slate-400 text-sm sm:text-base">輸入劇名或遊戲名稱（支援中文或英文原名），即可列出所有官方劇照、封面與遊戲截圖網址。</p>
+            
+            <form id="searchForm" class="relative flex items-center mt-4">
+                <div class="relative w-full">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </div>
+                    <input 
+                        type="text" 
+                        id="searchInput" 
+                        placeholder="請輸入劇名或遊戲名，例如：黑暗榮耀、奧本海默、Elden Ring、Cyberpunk 2077..." 
+                        class="w-full bg-slate-900 border-2 border-slate-800 focus:border-cyan-500 rounded-2xl pl-12 pr-28 py-4 text-white placeholder-slate-500 focus:outline-none shadow-xl transition text-base"
+                        required
+                    >
+                    <button 
+                        type="submit" 
+                        class="absolute right-2 top-2 bottom-2 px-5 bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-bold rounded-xl transition shadow-md flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <span>搜尋</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- 搜尋篩選選項 (新增遊戲選項) -->
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs">
+                <span class="text-slate-400">搜尋類型：</span>
+                <label class="cursor-pointer inline-flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700">
+                    <input type="radio" name="mediaType" value="multi" checked class="accent-cyan-500">
+                    <span>影劇全部 (影集 + 電影)</span>
+                </label>
+                <label class="cursor-pointer inline-flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700">
+                    <input type="radio" name="mediaType" value="tv" class="accent-cyan-500">
+                    <span>僅影集 (TV)</span>
+                </label>
+                <label class="cursor-pointer inline-flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700">
+                    <input type="radio" name="mediaType" value="movie" class="accent-cyan-500">
+                    <span>僅電影 (Movies)</span>
+                </label>
+                <label class="cursor-pointer inline-flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-purple-500/40 hover:border-purple-500 text-purple-200">
+                    <input type="radio" name="mediaType" value="game" class="accent-purple-500">
+                    <span>🎮 遊戲 (直立封面 + 截圖)</span>
+                </label>
+            </div>
+        </section>
+
+        <!-- 載入中提示 -->
+        <div id="loadingIndicator" class="hidden py-12 flex flex-col items-center justify-center space-y-3">
+            <div class="w-10 h-10 border-4 border-slate-800 border-t-cyan-400 rounded-full animate-spin"></div>
+            <p id="loadingText" class="text-slate-400 text-sm animate-pulse">正在搜尋資料庫...</p>
+        </div>
+
+        <!-- 搜尋結果列表 (Step 1: 選擇作品) -->
+        <section id="searchResultsSection" class="hidden space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <span>搜尋結果</span>
+                    <span id="resultsCountBadge" class="text-xs bg-slate-800 text-cyan-400 px-2.5 py-0.5 rounded-full">0</span>
+                </h3>
+                <span class="text-xs text-slate-400">請點擊下方任一作品以載入所有圖片</span>
+            </div>
+            
+            <div id="searchResultsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                <!-- 動態生成作品卡片 -->
+            </div>
+        </section>
+
+        <!-- 劇照/截圖展示與網址清單區塊 (Step 2: 檢視與複製圖片網址) -->
+        <section id="stillsGallerySection" class="hidden space-y-6">
+            <!-- 返回與作品資訊標頭 -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-start sm:items-center gap-4">
+                    <button id="backToResultsBtn" class="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition shrink-0 cursor-pointer" title="返回搜尋結果">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+                        </svg>
+                    </button>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span id="selectedMediaTypeBadge" class="text-xs font-semibold px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">影集</span>
+                            <span id="selectedMediaYear" class="text-xs text-slate-400">2023</span>
+                            <span id="selectedMediaId" class="text-xs text-slate-500 font-mono">ID: 0000</span>
+                        </div>
+                        <h3 id="selectedMediaTitle" class="text-xl sm:text-2xl font-bold text-white mt-1">作品名稱</h3>
+                        <p id="selectedMediaOriginalTitle" class="text-xs text-slate-400 mt-0.5">Original Title</p>
+                    </div>
+                </div>
+
+                <!-- 解析度與協議控制工具列 -->
+                <div class="flex flex-wrap items-center gap-3 bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div id="resolutionControlWrapper">
+                        <label class="block text-[11px] text-slate-400 mb-1">圖片解析度</label>
+                        <select id="resolutionSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500">
+                            <option value="original" selected>原始最高畫質 (original)</option>
+                            <option value="w1280">高畫質 (w1280)</option>
+                            <option value="w780">中畫質 (w780)</option>
+                            <option value="w500">標準縮圖 (w500)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">網址協議</label>
+                        <select id="protocolSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500">
+                            <option value="https" selected>HTTPS (安全連線)</option>
+                            <option value="http">HTTP (純 HTTP 網址)</option>
+                        </select>
+                    </div>
+                    <div class="pt-4 sm:pt-0 sm:self-end">
+                        <button id="copyAllUrlsBtn" class="px-3.5 py-1.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold rounded-lg text-xs transition flex items-center gap-1.5 shadow cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                            </svg>
+                            <span>複製目前分類全部網址</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 圖片分類分頁 Tabs (影劇：劇照/海報/標誌；遊戲：截圖/封面) -->
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
+                <div class="flex space-x-2">
+                    <button id="tabBtnBackdrops" data-tab="backdrops" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-cyan-500 text-slate-950 transition cursor-pointer">
+                        <span id="labelBackdrops">劇照 (Backdrops)</span> <span id="countBackdrops" class="ml-1 px-1.5 py-0.2 text-xs rounded-full bg-slate-950/20">0</span>
+                    </button>
+                    <button id="tabBtnPosters" data-tab="posters" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800 transition cursor-pointer">
+                        <span id="labelPosters">海報 (Posters)</span> <span id="countPosters" class="ml-1 px-1.5 py-0.2 text-xs rounded-full bg-slate-800">0</span>
+                    </button>
+                    <button id="tabBtnLogos" data-tab="logos" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800 transition cursor-pointer">
+                        <span id="labelLogos">標誌 (Logos)</span> <span id="countLogos" class="ml-1 px-1.5 py-0.2 text-xs rounded-full bg-slate-800">0</span>
+                    </button>
+                </div>
+
+                <!-- 檢視模式切換 (網格卡片 vs 純網址文字清單) -->
+                <div class="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800">
+                    <button id="viewGridBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white transition cursor-pointer">圖文網格</button>
+                    <button id="viewListBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition cursor-pointer">純網址清單</button>
+                </div>
+            </div>
+
+            <!-- 圖文網格檢視容器 -->
+            <div id="imagesGridContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- 動態生成劇照/截圖卡片與網址 -->
+            </div>
+
+            <!-- 純網址清單檢視容器 (預設隱藏) -->
+            <div id="imagesTextListContainer" class="hidden space-y-3">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs text-slate-400">以下為目前分類所有圖片的直接網址（每行一個）：</p>
+                    <span id="textListCount" class="text-xs text-cyan-400 font-mono">共 0 筆</span>
+                </div>
+                <textarea id="rawUrlsTextarea" rows="15" readonly class="w-full bg-slate-900 border border-slate-800 rounded-2xl p-4 text-xs font-mono text-emerald-300 focus:outline-none focus:border-cyan-500 leading-relaxed"></textarea>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 圖片大圖預覽 Modal -->
+    <div id="imagePreviewModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="relative max-w-5xl w-full bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+                <span id="modalImageInfo" class="text-xs text-slate-300 font-mono">解析度: 1920x1080</span>
+                <button id="closeModalBtn" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="flex-grow overflow-auto flex items-center justify-center bg-black/50 p-2">
+                <img id="modalImageElement" src="" alt="圖片大圖預覽" class="max-w-full max-h-[70vh] object-contain rounded-lg">
+            </div>
+            <div class="p-3 bg-slate-900 border-t border-slate-800 flex flex-col sm:flex-row gap-2">
+                <input type="text" id="modalImageUrlInput" readonly class="flex-grow bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none">
+                <button id="modalCopyBtn" class="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl text-xs transition shrink-0 cursor-pointer">
+                    複製此圖片網址
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂訊息提示框 (Toast Notification，取代 alert) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- JavaScript 邏輯 -->
+    <script>
+        // ==========================================
+        // 1. 狀態管理與全域變數
+        // ==========================================
+        const state = {
+            tmdbBaseUrl: 'https://api.themoviedb.org/3',
+            igdbBaseUrl: 'https://api.igdb.com/v4',
+            igdbToken: null,
+            igdbTokenExpiresAt: 0,
+            searchResults: [],
+            selectedMedia: null,
+            imagesData: {
+                backdrops: [], // 影劇劇照 OR 遊戲截圖 (Screenshots)
+                posters: [],   // 影劇海報 OR 遊戲封面 (IGDB Covers - 直立)
+                logos: []      // 影劇標誌
+            },
+            activeTab: 'backdrops', // 'backdrops' | 'posters' | 'logos'
+            viewMode: 'grid',       // 'grid' | 'list'
+            resolution: 'original', // TMDB: 'original' | 'w1280' | 'w780' | 'w500'
+            protocol: 'https'       // 'https' | 'http'
+        };
+
+        // ==========================================
+        // 2. DOM 元素參照
+        // ==========================================
+        const elements = {
+            toggleSettingsBtn: document.getElementById('toggleSettingsBtn'),
+            settingsPanel: document.getElementById('settingsPanel'),
+            apiTokenInput: document.getElementById('apiTokenInput'),
+            apiKeyInput: document.getElementById('apiKeyInput'),
+            igdbClientIdInput: document.getElementById('igdbClientIdInput'),
+            igdbClientSecretInput: document.getElementById('igdbClientSecretInput'),
+            searchForm: document.getElementById('searchForm'),
+            searchInput: document.getElementById('searchInput'),
+            loadingIndicator: document.getElementById('loadingIndicator'),
+            loadingText: document.getElementById('loadingText'),
+            searchResultsSection: document.getElementById('searchResultsSection'),
+            searchResultsGrid: document.getElementById('searchResultsGrid'),
+            resultsCountBadge: document.getElementById('resultsCountBadge'),
+            stillsGallerySection: document.getElementById('stillsGallerySection'),
+            backToResultsBtn: document.getElementById('backToResultsBtn'),
+            selectedMediaTypeBadge: document.getElementById('selectedMediaTypeBadge'),
+            selectedMediaYear: document.getElementById('selectedMediaYear'),
+            selectedMediaId: document.getElementById('selectedMediaId'),
+            selectedMediaTitle: document.getElementById('selectedMediaTitle'),
+            selectedMediaOriginalTitle: document.getElementById('selectedMediaOriginalTitle'),
+            resolutionControlWrapper: document.getElementById('resolutionControlWrapper'),
+            resolutionSelect: document.getElementById('resolutionSelect'),
+            protocolSelect: document.getElementById('protocolSelect'),
+            copyAllUrlsBtn: document.getElementById('copyAllUrlsBtn'),
+            tabBtns: document.querySelectorAll('.tab-btn'),
+            tabBtnBackdrops: document.getElementById('tabBtnBackdrops'),
+            tabBtnPosters: document.getElementById('tabBtnPosters'),
+            tabBtnLogos: document.getElementById('tabBtnLogos'),
+            labelBackdrops: document.getElementById('labelBackdrops'),
+            labelPosters: document.getElementById('labelPosters'),
+            labelLogos: document.getElementById('labelLogos'),
+            countBackdrops: document.getElementById('countBackdrops'),
+            countPosters: document.getElementById('countPosters'),
+            countLogos: document.getElementById('countLogos'),
+            viewGridBtn: document.getElementById('viewGridBtn'),
+            viewListBtn: document.getElementById('viewListBtn'),
+            imagesGridContainer: document.getElementById('imagesGridContainer'),
+            imagesTextListContainer: document.getElementById('imagesTextListContainer'),
+            rawUrlsTextarea: document.getElementById('rawUrlsTextarea'),
+            textListCount: document.getElementById('textListCount'),
+            imagePreviewModal: document.getElementById('imagePreviewModal'),
+            modalImageInfo: document.getElementById('modalImageInfo'),
+            modalImageElement: document.getElementById('modalImageElement'),
+            modalImageUrlInput: document.getElementById('modalImageUrlInput'),
+            modalCopyBtn: document.getElementById('modalCopyBtn'),
+            closeModalBtn: document.getElementById('closeModalBtn'),
+            toastContainer: document.getElementById('toastContainer')
+        };
+
+        // ==========================================
+        // 3. 工具函式 (Toast 提示、剪貼簿複製、API 請求)
+        // ==========================================
+
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            const bgColor = type === 'error' ? 'bg-rose-600' : (type === 'info' ? 'bg-slate-800 border border-slate-700' : 'bg-emerald-600');
+            toast.className = `${bgColor} text-white px-4 py-3 rounded-xl shadow-xl text-sm font-medium flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0`;
+            
+            const icon = type === 'error' 
+                ? `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`
+                : `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>`;
+            
+            toast.innerHTML = `${icon}<span>${message}</span>`;
+            elements.toastContainer.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function copyToClipboard(text, successMsg = '已複製圖片網址到剪貼簿！') {
+            if (!text) {
+                showToast('沒有可複製的內容', 'error');
+                return;
+            }
+            const tempTextarea = document.createElement('textarea');
+            tempTextarea.value = text;
+            tempTextarea.style.position = 'fixed';
+            tempTextarea.style.left = '-9999px';
+            document.body.appendChild(tempTextarea);
+            tempTextarea.select();
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast(successMsg, 'success');
+                } else {
+                    showToast('複製失敗，請手動選取複製', 'error');
+                }
+            } catch (err) {
+                showToast('複製發生錯誤：' + err.message, 'error');
+            } finally {
+                document.body.removeChild(tempTextarea);
+            }
+        }
+
+        /**
+         * 封裝 TMDB API Fetch 請求
+         */
+        async function fetchTMDB(endpoint, params = {}) {
+            const token = elements.apiTokenInput.value.trim();
+            const apiKey = elements.apiKeyInput.value.trim();
+            
+            const url = new URL(`${state.tmdbBaseUrl}${endpoint}`);
+            Object.keys(params).forEach(key => {
+                if (params[key] !== undefined && params[key] !== null) {
+                    url.searchParams.append(key, params[key]);
+                }
+            });
+
+            const headers = { 'Accept': 'application/json' };
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            } else if (apiKey) {
+                url.searchParams.append('api_key', apiKey);
+            }
+
+            const response = await fetch(url.toString(), { method: 'GET', headers });
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.status_message || `TMDB HTTP 錯誤: ${response.status}`);
+            }
+            return await response.json();
+        }
+
+        /**
+         * 取得 / 刷新 IGDB (Twitch) Access Token
+         */
+        async function getIGDBToken() {
+            const now = Date.now();
+            // 提前 60 秒刷新
+            if (state.igdbToken && state.igdbTokenExpiresAt > now + 60000) {
+                return state.igdbToken;
+            }
+
+            const clientId = elements.igdbClientIdInput.value.trim();
+            const clientSecret = elements.igdbClientSecretInput.value.trim();
+            if (!clientId || !clientSecret) {
+                throw new Error('請先填寫 Twitch / IGDB Client ID 與 Client Secret');
+            }
+
+            const tokenUrl = `https://id.twitch.tv/oauth2/token?client_id=${encodeURIComponent(clientId)}&client_secret=${encodeURIComponent(clientSecret)}&grant_type=client_credentials`;
+            const response = await fetch(tokenUrl, { method: 'POST' });
+            if (!response.ok) {
+                const errText = await response.text().catch(() => '');
+                throw new Error(`取得 IGDB Token 失敗 (${response.status}): ${errText || response.statusText}`);
+            }
+            const data = await response.json();
+            state.igdbToken = data.access_token;
+            state.igdbTokenExpiresAt = now + (data.expires_in * 1000);
+            return state.igdbToken;
+        }
+
+        /**
+         * 封裝 IGDB API 請求 (POST + Apicalypse body)
+         */
+        async function fetchIGDB(endpoint, body) {
+            const token = await getIGDBToken();
+            const clientId = elements.igdbClientIdInput.value.trim();
+
+            const response = await fetch(`${state.igdbBaseUrl}${endpoint}`, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Client-ID': clientId,
+                    'Authorization': `Bearer ${token}`
+                },
+                body: body
+            });
+
+            if (!response.ok) {
+                const errText = await response.text().catch(() => '');
+                throw new Error(`IGDB API 錯誤 (${response.status}): ${errText || response.statusText}`);
+            }
+            return await response.json();
+        }
+
+        /**
+         * 統一組合圖片的最終 HTTP / HTTPS 網址 (同時支援 TMDB 與 IGDB)
+         */
+        function buildImageUrl(imgObj, customResolution = null) {
+            if (imgObj.source === 'igdb') {
+                // IGDB 圖片：用 image_id 組合不同尺寸
+                // covers 用 cover_big / cover_big_2x；screenshots 用 screenshot_huge / 1080p
+                let size = imgObj.igdbSize || 'cover_big_2x';
+                if (customResolution === 'thumb') size = 't_thumb';
+                let url = `https://images.igdb.com/igdb/image/upload/t_${size}/${imgObj.image_id}.jpg`;
+                if (state.protocol === 'http') {
+                    url = url.replace(/^https:\/\//i, 'http://');
+                }
+                return url;
+            } else {
+                // TMDB 組合路徑
+                const res = customResolution || state.resolution;
+                return `${state.protocol}://image.tmdb.org/t/p/${res}${imgObj.file_path}`;
+            }
+        }
+
+        /**
+         * 取得網格縮圖預覽網址 (加快載入)
+         */
+        function buildThumbUrl(imgObj) {
+            if (imgObj.source === 'igdb') {
+                // 封面用 cover_big，截圖用 screenshot_med
+                const size = imgObj.igdbSize && imgObj.igdbSize.includes('screenshot') ? 'screenshot_med' : 'cover_big';
+                return `https://images.igdb.com/igdb/image/upload/t_${size}/${imgObj.image_id}.jpg`;
+            }
+            return `https://image.tmdb.org/t/p/w500${imgObj.file_path}`;
+        }
+
+        // ==========================================
+        // 4. 核心業務邏輯 (搜尋劇名/遊戲 & 獲取圖片)
+        // ==========================================
+
+        async function handleSearch(e) {
+            e.preventDefault();
+            const query = elements.searchInput.value.trim();
+            if (!query) return;
+
+            const mediaType = document.querySelector('input[name="mediaType"]:checked').value;
+
+            elements.searchResultsSection.classList.add('hidden');
+            elements.stillsGallerySection.classList.add('hidden');
+            elements.loadingText.textContent = mediaType === 'game' 
+                ? `正在搜尋 IGDB 遊戲資料庫「${query}」...` 
+                : `正在搜尋 TMDB 資料庫「${query}」...`;
+            elements.loadingIndicator.classList.remove('hidden');
+
+            try {
+                if (mediaType === 'game') {
+                    // 搜尋 IGDB 遊戲（取得直立封面）
+                    // Apicalypse query
+                    const body = `search "${query.replace(/"/g, '')}"; fields name,slug,first_release_date,rating,cover.image_id,cover.width,cover.height; limit 20;`;
+                    const data = await fetchIGDB('/games', body);
+
+                    state.searchResults = (data || []).map(game => {
+                        let posterUrl = null;
+                        if (game.cover && game.cover.image_id) {
+                            posterUrl = `https://images.igdb.com/igdb/image/upload/t_cover_big/${game.cover.image_id}.jpg`;
+                        }
+                        const releaseDate = game.first_release_date 
+                            ? new Date(game.first_release_date * 1000).toISOString().slice(0, 10) 
+                            : '';
+                        return {
+                            id: game.id,
+                            slug: game.slug || '',
+                            media_type: 'game',
+                            title: game.name,
+                            original_title: game.slug || game.name,
+                            release_date: releaseDate,
+                            poster_path: posterUrl,
+                            vote_average: game.rating ? (game.rating / 20) : 0, // IGDB rating 0-100 → 近似 0-5
+                            cover_image_id: game.cover ? game.cover.image_id : null,
+                            cover_width: game.cover ? game.cover.width : null,
+                            cover_height: game.cover ? game.cover.height : null
+                        };
+                    });
+                } else {
+                    // 搜尋 TMDB 影集 / 電影
+                    const data = await fetchTMDB(`/search/${mediaType}`, {
+                        query: query,
+                        language: 'zh-TW',
+                        include_adult: false,
+                        page: 1
+                    });
+
+                    state.searchResults = (data.results || [])
+                        .filter(item => {
+                            if (mediaType !== 'multi') {
+                                item.media_type = mediaType;
+                                return true;
+                            }
+                            return item.media_type === 'movie' || item.media_type === 'tv';
+                        })
+                        .map(item => {
+                            const isTV = item.media_type === 'tv';
+                            return {
+                                id: item.id,
+                                media_type: item.media_type,
+                                title: isTV ? item.name : item.title,
+                                original_title: isTV ? item.original_name : item.original_title,
+                                release_date: isTV ? item.first_air_date : item.release_date,
+                                poster_path: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : null,
+                                vote_average: item.vote_average || 0
+                            };
+                        });
+                }
+
+                renderSearchResults();
+            } catch (error) {
+                console.error('搜尋失敗:', error);
+                showToast(`搜尋失敗：${error.message}`, 'error');
+            } finally {
+                elements.loadingIndicator.classList.add('hidden');
+            }
+        }
+
+        /**
+         * 渲染搜尋結果卡片 (同時兼容影劇與遊戲)
+         */
+        function renderSearchResults() {
+            elements.searchResultsGrid.innerHTML = '';
+            elements.resultsCountBadge.textContent = state.searchResults.length;
+            elements.searchResultsSection.classList.remove('hidden');
+
+            if (state.searchResults.length === 0) {
+                elements.searchResultsGrid.innerHTML = `
+                    <div class="col-span-full py-12 text-center bg-slate-900/50 rounded-2xl border border-slate-800">
+                        <p class="text-slate-400">找不到與「${elements.searchInput.value}」相關的結果，請嘗試其他關鍵字或英文名稱。</p>
+                    </div>
+                `;
+                return;
+            }
+
+            state.searchResults.forEach(item => {
+                const isGame = item.media_type === 'game';
+                const isTV = item.media_type === 'tv';
+                const year = item.release_date ? item.release_date.split('-')[0] : '未知年份';
+                const fallbackImg = `https://placehold.co/500x750/0f172a/64748b?text=${encodeURIComponent(item.title)}`;
+                const posterUrl = item.poster_path || fallbackImg;
+
+                // 標籤樣式
+                let badgeClass = 'bg-cyan-500 text-slate-950';
+                let badgeText = '電影';
+                if (isTV) {
+                    badgeClass = 'bg-emerald-500 text-slate-950';
+                    badgeText = '影集';
+                } else if (isGame) {
+                    badgeClass = 'bg-purple-500 text-white';
+                    badgeText = '遊戲';
+                }
+
+                const card = document.createElement('div');
+                card.className = 'group bg-slate-900 border border-slate-800 hover:border-cyan-500/60 rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 hover:-translate-y-1 shadow-lg flex flex-col';
+                card.innerHTML = `
+                    <div class="relative aspect-[2/3] bg-slate-950 overflow-hidden">
+                        <img src="${posterUrl}" alt="${item.title}" loading="lazy" onerror="this.src='https://placehold.co/500x750/0f172a/64748b?text=No+Image'" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute top-2 left-2">
+                            <span class="px-2 py-0.5 text-[11px] font-bold rounded-md shadow ${badgeClass}">
+                                ${badgeText}
+                            </span>
+                        </div>
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-80"></div>
+                        <div class="absolute bottom-2 right-2 bg-slate-950/80 backdrop-blur-sm px-2 py-0.5 rounded text-xs text-amber-400 font-semibold">
+                            ★ ${item.vote_average ? Number(item.vote_average).toFixed(1) : 'N/A'}
+                        </div>
+                    </div>
+                    <div class="p-3.5 flex-grow flex flex-col justify-between">
+                        <div>
+                            <h4 class="font-bold text-white text-sm line-clamp-1 group-hover:text-cyan-400 transition">${item.title}</h4>
+                            <p class="text-xs text-slate-400 line-clamp-1 mt-0.5">${item.original_title}</p>
+                        </div>
+                        <div class="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+                            <span>${year}</span>
+                            <span class="${isGame ? 'text-purple-400' : 'text-cyan-400'} font-medium group-hover:translate-x-0.5 transition-transform">
+                                ${isGame ? '查看封面/截圖 →' : '查看劇照 →'}
+                            </span>
+                        </div>
+                    </div>
+                `;
+
+                card.addEventListener('click', () => loadMediaImages(item));
+                elements.searchResultsGrid.appendChild(card);
+            });
+        }
+
+        /**
+         * 取得選定影集/電影或遊戲的所有圖片
+         */
+        async function loadMediaImages(mediaItem) {
+            state.selectedMedia = mediaItem;
+            const isGame = mediaItem.media_type === 'game';
+            const isTV = mediaItem.media_type === 'tv';
+            const year = mediaItem.release_date ? mediaItem.release_date.split('-')[0] : '未知年份';
+
+            elements.searchResultsSection.classList.add('hidden');
+            elements.stillsGallerySection.classList.add('hidden');
+            elements.loadingText.textContent = isGame 
+                ? `正在擷取遊戲「${mediaItem.title}」的封面與截圖...` 
+                : `正在擷取「${mediaItem.title}」的所有劇照...`;
+            elements.loadingIndicator.classList.remove('hidden');
+
+            try {
+                if (isGame) {
+                    // 同時取得更多封面 + 截圖
+                    const [coversData, screenshotsData] = await Promise.all([
+                        fetchIGDB('/covers', `fields image_id,width,height,game,url; where game = ${mediaItem.id}; limit 20;`),
+                        fetchIGDB('/screenshots', `fields image_id,width,height,game,url; where game = ${mediaItem.id}; limit 40;`)
+                    ]);
+
+                    // 1. 遊戲截圖 (Screenshots -> backdrops 分頁，橫向)
+                    const screenshots = (screenshotsData || []).map(s => ({
+                        source: 'igdb',
+                        image_id: s.image_id,
+                        width: s.width || 1920,
+                        height: s.height || 1080,
+                        igdbSize: 'screenshot_huge',
+                        tag: '遊戲截圖'
+                    }));
+
+                    // 2. 遊戲封面 (Covers -> posters 分頁，直立長方形)
+                    const covers = (coversData || []).map(c => ({
+                        source: 'igdb',
+                        image_id: c.image_id,
+                        width: c.width || 600,
+                        height: c.height || 900,
+                        igdbSize: 'cover_big_2x',
+                        tag: '遊戲封面'
+                    }));
+
+                    // 若搜尋時已有 cover，確保至少有一張
+                    if (covers.length === 0 && mediaItem.cover_image_id) {
+                        covers.push({
+                            source: 'igdb',
+                            image_id: mediaItem.cover_image_id,
+                            width: mediaItem.cover_width || 600,
+                            height: mediaItem.cover_height || 900,
+                            igdbSize: 'cover_big_2x',
+                            tag: '遊戲封面'
+                        });
+                    }
+
+                    state.imagesData = {
+                        backdrops: screenshots,
+                        posters: covers,
+                        logos: []
+                    };
+
+                    // 調整 UI 標籤為遊戲專用名稱
+                    elements.selectedMediaTypeBadge.textContent = '遊戲 (IGDB)';
+                    elements.selectedMediaTypeBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30';
+                    elements.selectedMediaId.textContent = `IGDB ID: ${mediaItem.id}`;
+                    elements.labelBackdrops.textContent = '遊戲截圖 (Screenshots)';
+                    elements.labelPosters.textContent = '遊戲封面 (Covers)';
+                    elements.tabBtnLogos.classList.add('hidden');
+                    // IGDB 圖片尺寸由 igdbSize 控制，隱藏 TMDB 尺寸下拉
+                    elements.resolutionControlWrapper.classList.add('hidden');
+
+                } else {
+                    // TMDB 影集 / 電影
+                    const imagesData = await fetchTMDB(`/${mediaItem.media_type}/${mediaItem.id}/images`);
+
+                    state.imagesData = {
+                        backdrops: (imagesData.backdrops || []).map(img => ({ ...img, source: 'tmdb' })),
+                        posters: (imagesData.posters || []).map(img => ({ ...img, source: 'tmdb' })),
+                        logos: (imagesData.logos || []).map(img => ({ ...img, source: 'tmdb' }))
+                    };
+
+                    // 還原 UI 標籤為影劇名稱
+                    elements.selectedMediaTypeBadge.textContent = isTV ? '影集 (TV)' : '電影 (Movie)';
+                    elements.selectedMediaTypeBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+                    elements.selectedMediaId.textContent = `TMDB ID: ${mediaItem.id}`;
+                    elements.labelBackdrops.textContent = '劇照 (Backdrops)';
+                    elements.labelPosters.textContent = '海報 (Posters)';
+                    elements.tabBtnLogos.classList.remove('hidden');
+                    elements.resolutionControlWrapper.classList.remove('hidden');
+                }
+
+                // 更新共同標頭資訊
+                elements.selectedMediaYear.textContent = year;
+                elements.selectedMediaTitle.textContent = mediaItem.title;
+                elements.selectedMediaOriginalTitle.textContent = mediaItem.original_title;
+
+                // 更新各分類數量徽章
+                elements.countBackdrops.textContent = state.imagesData.backdrops.length;
+                elements.countPosters.textContent = state.imagesData.posters.length;
+                elements.countLogos.textContent = state.imagesData.logos.length;
+
+                // 預設分頁選擇
+                if (state.imagesData.backdrops.length > 0) {
+                    setActiveTab('backdrops');
+                } else if (state.imagesData.posters.length > 0) {
+                    setActiveTab('posters');
+                } else {
+                    setActiveTab('logos');
+                }
+
+                elements.stillsGallerySection.classList.remove('hidden');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (error) {
+                console.error('擷取圖片失敗:', error);
+                showToast(`擷取圖片失敗：${error.message}`, 'error');
+                elements.searchResultsSection.classList.remove('hidden');
+            } finally {
+                elements.loadingIndicator.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 5. 圖片展示渲染與互動控制
+        // ==========================================
+
+        function setActiveTab(tabName) {
+            state.activeTab = tabName;
+            elements.tabBtns.forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-cyan-500 text-slate-950 transition cursor-pointer';
+                } else {
+                    btn.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800 transition cursor-pointer';
+                }
+            });
+            renderGallery();
+        }
+
+        function setViewMode(mode) {
+            state.viewMode = mode;
+            if (mode === 'grid') {
+                elements.viewGridBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white transition cursor-pointer';
+                elements.viewListBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition cursor-pointer';
+                elements.imagesGridContainer.classList.remove('hidden');
+                elements.imagesTextListContainer.classList.add('hidden');
+            } else {
+                elements.viewListBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white transition cursor-pointer';
+                elements.viewGridBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition cursor-pointer';
+                elements.imagesGridContainer.classList.add('hidden');
+                elements.imagesTextListContainer.classList.remove('hidden');
+            }
+            renderGallery();
+        }
+
+        function renderGallery() {
+            const currentImages = state.imagesData[state.activeTab] || [];
+            const isGame = state.selectedMedia && state.selectedMedia.media_type === 'game';
+
+            // 1. 更新純網址文字清單 (Textarea)
+            const allUrls = currentImages.map(img => buildImageUrl(img));
+            elements.rawUrlsTextarea.value = allUrls.join('\n');
+            elements.textListCount.textContent = `共 ${allUrls.length} 筆網址`;
+
+            // 2. 更新網格卡片
+            elements.imagesGridContainer.innerHTML = '';
+
+            if (currentImages.length === 0) {
+                elements.imagesGridContainer.innerHTML = `
+                    <div class="col-span-full py-16 text-center bg-slate-900/50 rounded-2xl border border-slate-800">
+                        <p class="text-slate-400">此分類目前沒有任何圖片資料。</p>
+                    </div>
+                `;
+                return;
+            }
+
+            currentImages.forEach((img, index) => {
+                const previewThumbUrl = buildThumbUrl(img);
+                const targetFullUrl = buildImageUrl(img);
+                
+                // 右上角標籤
+                const rightTag = img.source === 'igdb' 
+                    ? (img.tag || 'IGDB 原圖') 
+                    : (img.iso_639_1 ? img.iso_639_1.toUpperCase() : '無文字 (劇照)');
+
+                // 影劇海報 + IGDB 遊戲封面 都是直立 (2:3)；截圖與 logos 為橫向
+                const aspectClass = (state.activeTab === 'posters') 
+                    ? 'aspect-[2/3]' 
+                    : (state.activeTab === 'logos' ? 'aspect-video bg-slate-800/60 p-6' : 'aspect-video');
+                const imgFitClass = state.activeTab === 'logos' ? 'object-contain' : 'object-cover';
+
+                const card = document.createElement('div');
+                card.className = 'bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col shadow-lg hover:border-slate-700 transition';
+                card.innerHTML = `
+                    <!-- 圖片預覽區 -->
+                    <div class="relative ${aspectClass} bg-slate-950 overflow-hidden group cursor-pointer" data-action="preview">
+                        <img src="${previewThumbUrl}" alt="圖片 #${index + 1}" loading="lazy" onerror="this.src='${targetFullUrl}'" class="w-full h-full ${imgFitClass} group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <span class="px-3 py-1.5 bg-slate-950/80 backdrop-blur-md text-white text-xs font-medium rounded-lg border border-slate-700 flex items-center gap-1.5">
+                                <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path>
+                                </svg>
+                                點擊放大檢視
+                            </span>
+                        </div>
+                        <div class="absolute top-2 left-2 flex gap-1.5">
+                            <span class="px-2 py-0.5 bg-slate-950/80 backdrop-blur-sm text-slate-200 text-[11px] font-mono rounded-md border border-slate-800">
+                                #${index + 1}
+                            </span>
+                            <span class="px-2 py-0.5 bg-slate-950/80 backdrop-blur-sm text-cyan-300 text-[11px] rounded-md border border-slate-800">
+                                ${img.width}×${img.height}
+                            </span>
+                        </div>
+                        <div class="absolute top-2 right-2">
+                            <span class="px-2 py-0.5 bg-slate-950/80 backdrop-blur-sm text-slate-300 text-[11px] rounded-md border border-slate-800">
+                                ${rightTag}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- HTTP/HTTPS 網址與操作區 -->
+                    <div class="p-3.5 space-y-2.5 bg-slate-900">
+                        <div class="flex items-center gap-1.5">
+                            <input 
+                                type="text" 
+                                readonly 
+                                value="${targetFullUrl}" 
+                                onclick="this.select()"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500"
+                            >
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button data-action="copy" class="flex-grow py-2 px-3 bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-slate-200 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                                </svg>
+                                <span>複製圖片網址</span>
+                            </button>
+                            <a href="${targetFullUrl}" target="_blank" rel="noopener noreferrer" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl transition" title="在新分頁開啟原圖">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                                </svg>
+                            </a>
+                        </div>
+                    </div>
+                `;
+
+                card.querySelector('[data-action="copy"]').addEventListener('click', () => {
+                    copyToClipboard(targetFullUrl);
+                });
+
+                card.querySelector('[data-action="preview"]').addEventListener('click', () => {
+                    openPreviewModal(img, targetFullUrl);
+                });
+
+                elements.imagesGridContainer.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 6. 大圖預覽 Modal 控制
+        // ==========================================
+        function openPreviewModal(imgObj, fullUrl) {
+            elements.modalImageInfo.textContent = `尺寸: ${imgObj.width} × ${imgObj.height} px`;
+            elements.modalImageElement.src = imgObj.source === 'igdb' 
+                ? fullUrl 
+                : buildImageUrl(imgObj, 'w1280');
+            elements.modalImageUrlInput.value = fullUrl;
+            elements.imagePreviewModal.classList.remove('hidden');
+        }
+
+        function closePreviewModal() {
+            elements.imagePreviewModal.classList.add('hidden');
+            elements.modalImageElement.src = '';
+        }
+
+        // ==========================================
+        // 7. 事件監聽器綁定
+        // ==========================================
+        elements.toggleSettingsBtn.addEventListener('click', () => {
+            elements.settingsPanel.classList.toggle('hidden');
+        });
+
+        elements.searchForm.addEventListener('submit', handleSearch);
+
+        elements.backToResultsBtn.addEventListener('click', () => {
+            elements.stillsGallerySection.classList.add('hidden');
+            elements.searchResultsSection.classList.remove('hidden');
+        });
+
+        elements.resolutionSelect.addEventListener('change', (e) => {
+            state.resolution = e.target.value;
+            renderGallery();
+            showToast(`已切換網址解析度為：${state.resolution}`, 'info');
+        });
+
+        elements.protocolSelect.addEventListener('change', (e) => {
+            state.protocol = e.target.value;
+            renderGallery();
+            const label = state.protocol.toUpperCase();
+            showToast(`已切換圖片網址為 ${label} 協定`, 'info');
+        });
+
+        elements.copyAllUrlsBtn.addEventListener('click', () => {
+            const currentImages = state.imagesData[state.activeTab] || [];
+            if (currentImages.length === 0) {
+                showToast('目前分類沒有圖片可複製', 'error');
+                return;
+            }
+            const allUrls = currentImages.map(img => buildImageUrl(img)).join('\n');
+            copyToClipboard(allUrls, `已成功複製全部 ${currentImages.length} 筆圖片網址！`);
+        });
+
+        elements.tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+        });
+
+        elements.viewGridBtn.addEventListener('click', () => setViewMode('grid'));
+        elements.viewListBtn.addEventListener('click', () => setViewMode('list'));
+
+        elements.closeModalBtn.addEventListener('click', closePreviewModal);
+        elements.imagePreviewModal.addEventListener('click', (e) => {
+            if (e.target === elements.imagePreviewModal) {
+                closePreviewModal();
+            }
+        });
+
+        elements.modalCopyBtn.addEventListener('click', () => {
+            copyToClipboard(elements.modalImageUrlInput.value);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !elements.imagePreviewModal.classList.contains('hidden')) {
+                closePreviewModal();
+            }
+        });
+    </script>
+</body>
+</html>
