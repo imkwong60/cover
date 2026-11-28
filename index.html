@@ -57,16 +57,16 @@
             </button>
         </div>
 
-        <!-- 可收合的 API 憑證設定面板 (包含 TMDB 與 IGDB/Twitch) -->
+        <!-- 可收合的 API 憑證設定面板 (TMDB + IGDB Worker) -->
         <div id="settingsPanel" class="hidden bg-slate-900 border-b border-slate-800 px-4 py-4">
             <div class="max-w-5xl mx-auto space-y-4">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-cyan-400">API 認證設定 (TMDB + IGDB/Twitch 已自動填入預設值)</span>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-cyan-400">API 認證設定 (TMDB + IGDB Worker 代理)</span>
                     <span class="text-xs text-emerald-400 flex items-center gap-1">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> 已就緒
                     </span>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs text-slate-400 mb-1">TMDB Bearer Token</label>
                         <input type="password" id="apiTokenInput" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-cyan-500" value="eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIzM2U0NzI1ZmNlN2ZiNjVkZTgyMDQxNGEyZmFkMzYyNSIsIm5iZiI6MTc5NTA4NjQzOS42NDYwMDAxLCJzdWIiOiI2YWZlZDg2N2U4N2M1YTFiNTA0YjEwZWEiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0.52qSkL-uJFMy9sCyxrjOm28JcMLWMV2QUdIa3zZZu6U">
@@ -76,12 +76,8 @@
                         <input type="text" id="apiKeyInput" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-cyan-500" value="33e4725fce7fb65de820414a2fad3625">
                     </div>
                     <div>
-                        <label class="block text-xs text-purple-400 mb-1">Twitch / IGDB Client ID</label>
-                        <input type="text" id="igdbClientIdInput" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-purple-500" value="3yt1yxyjt8g7acitx07jsm8nonor6u">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-purple-400 mb-1">Twitch / IGDB Client Secret</label>
-                        <input type="password" id="igdbClientSecretInput" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-purple-500" value="cvnuslom24dqfy5amnuy9t809uv65z">
+                        <label class="block text-xs text-purple-400 mb-1">IGDB Worker 代理網址</label>
+                        <input type="text" id="igdbProxyInput" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-purple-500" value="https://raspy-bird-cd92.imkwong60.workers.dev/">
                     </div>
                 </div>
             </div>
@@ -283,20 +279,17 @@
         // ==========================================
         const state = {
             tmdbBaseUrl: 'https://api.themoviedb.org/3',
-            igdbBaseUrl: 'https://api.igdb.com/v4',
-            igdbToken: null,
-            igdbTokenExpiresAt: 0,
             searchResults: [],
             selectedMedia: null,
             imagesData: {
-                backdrops: [], // 影劇劇照 OR 遊戲截圖 (Screenshots)
-                posters: [],   // 影劇海報 OR 遊戲封面 (IGDB Covers - 直立)
-                logos: []      // 影劇標誌
+                backdrops: [],
+                posters: [],
+                logos: []
             },
-            activeTab: 'backdrops', // 'backdrops' | 'posters' | 'logos'
-            viewMode: 'grid',       // 'grid' | 'list'
-            resolution: 'original', // TMDB: 'original' | 'w1280' | 'w780' | 'w500'
-            protocol: 'https'       // 'https' | 'http'
+            activeTab: 'backdrops',
+            viewMode: 'grid',
+            resolution: 'original',
+            protocol: 'https'
         };
 
         // ==========================================
@@ -307,8 +300,7 @@
             settingsPanel: document.getElementById('settingsPanel'),
             apiTokenInput: document.getElementById('apiTokenInput'),
             apiKeyInput: document.getElementById('apiKeyInput'),
-            igdbClientIdInput: document.getElementById('igdbClientIdInput'),
-            igdbClientSecretInput: document.getElementById('igdbClientSecretInput'),
+            igdbProxyInput: document.getElementById('igdbProxyInput'),
             searchForm: document.getElementById('searchForm'),
             searchInput: document.getElementById('searchInput'),
             loadingIndicator: document.getElementById('loadingIndicator'),
@@ -433,85 +425,46 @@
         }
 
         /**
-         * 取得 / 刷新 IGDB (Twitch) Access Token
-         */
-        async function getIGDBToken() {
-            const now = Date.now();
-            // 提前 60 秒刷新
-            if (state.igdbToken && state.igdbTokenExpiresAt > now + 60000) {
-                return state.igdbToken;
-            }
-
-            const clientId = elements.igdbClientIdInput.value.trim();
-            const clientSecret = elements.igdbClientSecretInput.value.trim();
-            if (!clientId || !clientSecret) {
-                throw new Error('請先填寫 Twitch / IGDB Client ID 與 Client Secret');
-            }
-
-            const tokenUrl = `https://id.twitch.tv/oauth2/token?client_id=${encodeURIComponent(clientId)}&client_secret=${encodeURIComponent(clientSecret)}&grant_type=client_credentials`;
-            const response = await fetch(tokenUrl, { method: 'POST' });
-            if (!response.ok) {
-                const errText = await response.text().catch(() => '');
-                throw new Error(`取得 IGDB Token 失敗 (${response.status}): ${errText || response.statusText}`);
-            }
-            const data = await response.json();
-            state.igdbToken = data.access_token;
-            state.igdbTokenExpiresAt = now + (data.expires_in * 1000);
-            return state.igdbToken;
-        }
-
-        /**
-         * 封裝 IGDB API 請求 (POST + Apicalypse body)
+         * 透過 Cloudflare Worker 代理呼叫 IGDB
          */
         async function fetchIGDB(endpoint, body) {
-            const token = await getIGDBToken();
-            const clientId = elements.igdbClientIdInput.value.trim();
-
-            const response = await fetch(`${state.igdbBaseUrl}${endpoint}`, {
+            const proxyBase = (elements.igdbProxyInput?.value || 'https://raspy-bird-cd92.imkwong60.workers.dev/').replace(/\/?$/, '/');
+            const response = await fetch(proxyBase, {
                 method: 'POST',
                 headers: {
-                    'Accept': 'application/json',
-                    'Client-ID': clientId,
-                    'Authorization': `Bearer ${token}`
+                    'Content-Type': 'text/plain',
+                    'X-IGDB-Endpoint': endpoint
                 },
                 body: body
             });
-
             if (!response.ok) {
                 const errText = await response.text().catch(() => '');
-                throw new Error(`IGDB API 錯誤 (${response.status}): ${errText || response.statusText}`);
+                throw new Error(`IGDB 代理錯誤 (${response.status}): ${errText || response.statusText}`);
             }
             return await response.json();
         }
 
         /**
-         * 統一組合圖片的最終 HTTP / HTTPS 網址 (同時支援 TMDB 與 IGDB)
+         * 統一組合圖片網址 (TMDB + IGDB)
          */
         function buildImageUrl(imgObj, customResolution = null) {
             if (imgObj.source === 'igdb') {
-                // IGDB 圖片：用 image_id 組合不同尺寸
-                // covers 用 cover_big / cover_big_2x；screenshots 用 screenshot_huge / 1080p
-                let size = imgObj.igdbSize || 'cover_big_2x';
-                if (customResolution === 'thumb') size = 't_thumb';
+                const size = imgObj.igdbSize || 'cover_big_2x';
                 let url = `https://images.igdb.com/igdb/image/upload/t_${size}/${imgObj.image_id}.jpg`;
-                if (state.protocol === 'http') {
-                    url = url.replace(/^https:\/\//i, 'http://');
-                }
+                if (state.protocol === 'http') url = url.replace(/^https:\/\//i, 'http://');
                 return url;
             } else {
-                // TMDB 組合路徑
                 const res = customResolution || state.resolution;
                 return `${state.protocol}://image.tmdb.org/t/p/${res}${imgObj.file_path}`;
             }
         }
 
         /**
-         * 取得網格縮圖預覽網址 (加快載入)
+         * 縮圖預覽網址
          */
         function buildThumbUrl(imgObj) {
             if (imgObj.source === 'igdb') {
-                // 封面用 cover_big，截圖用 screenshot_med
-                const size = imgObj.igdbSize && imgObj.igdbSize.includes('screenshot') ? 'screenshot_med' : 'cover_big';
+                const size = (imgObj.igdbSize && imgObj.igdbSize.includes('screenshot')) ? 'screenshot_med' : 'cover_big';
                 return `https://images.igdb.com/igdb/image/upload/t_${size}/${imgObj.image_id}.jpg`;
             }
             return `https://image.tmdb.org/t/p/w500${imgObj.file_path}`;
@@ -537,8 +490,6 @@
 
             try {
                 if (mediaType === 'game') {
-                    // 搜尋 IGDB 遊戲（取得直立封面）
-                    // Apicalypse query
                     const body = `search "${query.replace(/"/g, '')}"; fields name,slug,first_release_date,rating,cover.image_id,cover.width,cover.height; limit 20;`;
                     const data = await fetchIGDB('/games', body);
 
@@ -558,7 +509,7 @@
                             original_title: game.slug || game.name,
                             release_date: releaseDate,
                             poster_path: posterUrl,
-                            vote_average: game.rating ? (game.rating / 20) : 0, // IGDB rating 0-100 → 近似 0-5
+                            vote_average: game.rating ? (game.rating / 20) : 0,
                             cover_image_id: game.cover ? game.cover.image_id : null,
                             cover_width: game.cover ? game.cover.width : null,
                             cover_height: game.cover ? game.cover.height : null
@@ -691,13 +642,11 @@
 
             try {
                 if (isGame) {
-                    // 同時取得更多封面 + 截圖
                     const [coversData, screenshotsData] = await Promise.all([
-                        fetchIGDB('/covers', `fields image_id,width,height,game,url; where game = ${mediaItem.id}; limit 20;`),
-                        fetchIGDB('/screenshots', `fields image_id,width,height,game,url; where game = ${mediaItem.id}; limit 40;`)
+                        fetchIGDB('/covers', `fields image_id,width,height,game; where game = ${mediaItem.id}; limit 20;`),
+                        fetchIGDB('/screenshots', `fields image_id,width,height,game; where game = ${mediaItem.id}; limit 40;`)
                     ]);
 
-                    // 1. 遊戲截圖 (Screenshots -> backdrops 分頁，橫向)
                     const screenshots = (screenshotsData || []).map(s => ({
                         source: 'igdb',
                         image_id: s.image_id,
@@ -707,7 +656,6 @@
                         tag: '遊戲截圖'
                     }));
 
-                    // 2. 遊戲封面 (Covers -> posters 分頁，直立長方形)
                     const covers = (coversData || []).map(c => ({
                         source: 'igdb',
                         image_id: c.image_id,
@@ -717,7 +665,6 @@
                         tag: '遊戲封面'
                     }));
 
-                    // 若搜尋時已有 cover，確保至少有一張
                     if (covers.length === 0 && mediaItem.cover_image_id) {
                         covers.push({
                             source: 'igdb',
@@ -735,14 +682,12 @@
                         logos: []
                     };
 
-                    // 調整 UI 標籤為遊戲專用名稱
                     elements.selectedMediaTypeBadge.textContent = '遊戲 (IGDB)';
                     elements.selectedMediaTypeBadge.className = 'text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30';
                     elements.selectedMediaId.textContent = `IGDB ID: ${mediaItem.id}`;
                     elements.labelBackdrops.textContent = '遊戲截圖 (Screenshots)';
                     elements.labelPosters.textContent = '遊戲封面 (Covers)';
                     elements.tabBtnLogos.classList.add('hidden');
-                    // IGDB 圖片尺寸由 igdbSize 控制，隱藏 TMDB 尺寸下拉
                     elements.resolutionControlWrapper.classList.add('hidden');
 
                 } else {
@@ -857,7 +802,7 @@
                     ? (img.tag || 'IGDB 原圖') 
                     : (img.iso_639_1 ? img.iso_639_1.toUpperCase() : '無文字 (劇照)');
 
-                // 影劇海報 + IGDB 遊戲封面 都是直立 (2:3)；截圖與 logos 為橫向
+                // 遊戲封面多為橫向寬螢幕 (16:9)，影劇海報為直向 (2:3)
                 const aspectClass = (state.activeTab === 'posters') 
                     ? 'aspect-[2/3]' 
                     : (state.activeTab === 'logos' ? 'aspect-video bg-slate-800/60 p-6' : 'aspect-video');
